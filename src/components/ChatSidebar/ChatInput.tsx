@@ -168,6 +168,7 @@ export function ChatInput({
             style={{ fieldSizing: "content" } as React.CSSProperties}
             disabled={isLoading}
           />
+
           {/* Hidden file input */}
           <input
             ref={fileInputRef}

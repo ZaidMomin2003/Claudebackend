@@ -3,8 +3,6 @@
 import { Player, type ErrorFallback, type PlayerRef } from "@remotion/player";
 import React, { useEffect, useRef } from "react";
 import { ErrorDisplay, type ErrorType } from "../ErrorDisplay";
-import { RenderControls } from "./RenderControls";
-import { SettingsModal } from "./SettingsModal";
 
 const errorTitles: Record<ErrorType, string> = {
   validation: "Invalid Prompt",
@@ -126,43 +124,28 @@ export const AnimationPlayer: React.FC<AnimationPlayerProps> = ({
     }
 
     return (
-      <>
-        <div className="w-full aspect-video max-h-[calc(100%-80px)] rounded-lg overflow-hidden shadow-[0_0_60px_rgba(0,0,0,0.5)]">
-          <Player
-            ref={playerRef}
-            key={Component.toString()}
-            component={Component}
-            durationInFrames={durationInFrames}
-            fps={fps}
-            compositionHeight={1080}
-            compositionWidth={1920}
-            style={{
-              width: "100%",
-              height: "100%",
-              backgroundColor: "transparent",
-            }}
-            controls
-            autoPlay
-            loop
-            errorFallback={renderErrorFallback}
-            spaceKeyToPlayOrPause={false}
-            clickToPlay={false}
-          />
-        </div>
-        <div className="flex items-center justify-between gap-6 mt-4">
-          <RenderControls
-            code={code}
-            durationInFrames={durationInFrames}
-            fps={fps}
-          />
-          <SettingsModal
-            durationInFrames={durationInFrames}
-            onDurationChange={onDurationChange}
-            fps={fps}
-            onFpsChange={onFpsChange}
-          />
-        </div>
-      </>
+      <div className="w-full aspect-video max-h-full rounded-lg overflow-hidden shadow-[0_0_60px_rgba(0,0,0,0.5)]">
+        <Player
+          ref={playerRef}
+          key={Component.toString()}
+          component={Component}
+          durationInFrames={durationInFrames}
+          fps={fps}
+          compositionHeight={1080}
+          compositionWidth={1920}
+          style={{
+            width: "100%",
+            height: "100%",
+            backgroundColor: "transparent",
+          }}
+          controls
+          autoPlay
+          loop
+          errorFallback={renderErrorFallback}
+          spaceKeyToPlayOrPause={false}
+          clickToPlay={false}
+        />
+      </div>
     );
   };
 

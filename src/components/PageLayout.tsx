@@ -15,7 +15,7 @@ export function PageLayout({
 }: PageLayoutProps) {
   return (
     <div className="h-screen w-screen bg-background flex flex-col">
-      <header className="flex justify-between items-start py-8 px-12 shrink-0">
+      <header className="flex justify-between items-start py-4 px-12 shrink-0">
         <Header asLink={showLogoAsLink} />
         {rightContent}
       </header>

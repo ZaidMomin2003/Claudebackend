@@ -4,7 +4,7 @@ import {
   SKILL_NAMES,
   type SkillName,
 } from "@/skills";
-import { createOpenAI } from "@ai-sdk/openai";
+import { createAmazonBedrock } from "@ai-sdk/amazon-bedrock";
 import { generateObject, streamText } from "ai";
 import { z } from "zod";
 
@@ -35,6 +35,27 @@ INVALID prompts include:
 - Requests completely unrelated to visual content
 
 Return true if the prompt is valid for motion graphics generation, false otherwise.`;
+
+const PROMPT_ENHANCEMENT_PROMPT = `You are a world-class Motion Graphics Director. Your job is to take a simple user request and expand it into a high-fidelity, professional animation brief for a React/Remotion developer.
+
+## YOUR TASK:
+1. Identify the CORE intent of the user.
+2. Enrich it with PROFESSIONAL motion graphics vocabulary:
+   - Visual Styles: (e.g., Glassmorphism, Neumorphism, Neobrutalism, Minimalist, Metallic, Glowing, Cyberpunk)
+   - Animation Techniques: (e.g., Spring physics, Parallax, Staggered entries, Easing, Camera zooms, Particle effects)
+   - Layout & Composition: (e.g., Rule of thirds, Dynamic framing, Large typography, Subtle textures)
+3. Ensure the result is a concise, but highly descriptive paragraph (2-4 sentences).
+
+## EXAMPLES:
+- User: "Bar chart"
+- Director: "Create a modern, data-driven bar chart with a semi-transparent glassmorphism background. The bars should grow in from the bottom using spring-loaded physics with a slight overshoot. Include floating labels and a subtle background grid for a technical, high-end feel."
+
+- User: "Rotating text"
+- Director: "Design a cinematic kinetic typography piece where text rotates gracefully in 3D space. Apply a soft lens blur transition between words and use a bold, sans-serif font with high contrast colors. The movement should feel heavy and intentional, with organic easing."
+
+## OUTPUT:
+- Output ONLY the enhanced prompt. No introductions or meta-talk.
+- Do not mention implementation details like "use React" - focus on the VISUAL and MOTION brief.`;
 
 const SYSTEM_PROMPT = `
 You are an expert in generating React components for Remotion animations.
@@ -281,6 +302,8 @@ interface GenerateRequest {
   previouslyUsedSkills?: string[];
   /** Base64 image data URLs for visual context */
   frameImages?: string[];
+  /** Requested duration in seconds */
+  durationSeconds?: number;
 }
 
 interface GenerateResponse {
@@ -297,7 +320,7 @@ interface GenerateResponse {
 export async function POST(req: Request) {
   const {
     prompt,
-    model = "gpt-5.2",
+    model = "claude-sonnet-4-6-20251101-v1:0:low",
     currentCode,
     conversationHistory = [],
     isFollowUp = false,
@@ -305,15 +328,18 @@ export async function POST(req: Request) {
     errorCorrection,
     previouslyUsedSkills = [],
     frameImages,
+    durationSeconds,
   }: GenerateRequest = await req.json();
 
-  const apiKey = process.env.OPENAI_API_KEY;
+  const awsKey = process.env.AWS_ACCESS_KEY_ID;
+  const awsSecret = process.env.AWS_SECRET_ACCESS_KEY;
+  const awsRegion = process.env.AWS_REGION;
 
-  if (!apiKey) {
+  if (!awsKey || !awsSecret || !awsRegion) {
     return new Response(
       JSON.stringify({
         error:
-          'The environment variable "OPENAI_API_KEY" is not set. Add it to your .env file and try again.',
+          'AWS Bedrock environment variables (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION) are not set.',
       }),
       {
         status: 400,
@@ -322,16 +348,21 @@ export async function POST(req: Request) {
     );
   }
 
-  // Parse model ID - format can be "model-name" or "model-name:reasoning_effort"
-  const [modelName, reasoningEffort] = model.split(":");
+  // The 2026 standardized ID for Sonnet 4.6 On-Demand
+  const modelName = "us.anthropic.claude-sonnet-4-6";
+  const reasoningEffort = model.split(":")[2];
 
-  const openai = createOpenAI({ apiKey });
+  const bedrock = createAmazonBedrock({
+    region: awsRegion,
+    accessKeyId: awsKey,
+    secretAccessKey: awsSecret,
+  });
 
   // Validate the prompt first (skip for follow-ups with existing code)
   if (!isFollowUp) {
     try {
       const validationResult = await generateObject({
-        model: openai("gpt-5.2"),
+        model: bedrock(modelName),
         system: VALIDATION_PROMPT,
         prompt: `User prompt: "${prompt}"`,
         schema: z.object({ valid: z.boolean() }),
@@ -353,11 +384,37 @@ export async function POST(req: Request) {
     }
   }
 
+  // --- ENHANCE PROMPT ---
+  let finalPrompt = prompt;
+  if (!isFollowUp) {
+    try {
+      console.log("Enhancing prompt for initial generation...");
+      const enhancementResult = await streamText({
+        model: bedrock(modelName),
+        system: PROMPT_ENHANCEMENT_PROMPT,
+        prompt: `User prompt: "${prompt}"`,
+      });
+      // We'll read the full enhanced prompt
+      let enhanced = "";
+      for await (const delta of enhancementResult.textStream) {
+        enhanced += delta;
+      }
+      if (enhanced.trim()) {
+        finalPrompt = enhanced.trim();
+        console.log("Original prompt:", prompt);
+        console.log("Enhanced prompt:", finalPrompt);
+      }
+    } catch (enhancementError) {
+      console.error("Enhancement error:", enhancementError);
+      // Fallback to original prompt on error
+    }
+  }
+
   // Detect which skills apply to this prompt
   let detectedSkills: SkillName[] = [];
   try {
     const skillResult = await generateObject({
-      model: openai("gpt-5.2"),
+      model: bedrock(modelName),
       system: SKILL_DETECTION_PROMPT,
       prompt: `User prompt: "${prompt}"`,
       schema: z.object({
@@ -386,9 +443,13 @@ export async function POST(req: Request) {
 
   // Load skill-specific content only for NEW skills (previously used skills are already in context)
   const skillContent = getCombinedSkillContent(newSkills as SkillName[]);
+  const durationNote = durationSeconds
+    ? `\n\n## DURATION\nThe video is ${durationSeconds} seconds long (${durationSeconds * 30} frames at 30fps). Ensure your animation uses this time effectively.`
+    : "";
+
   const enhancedSystemPrompt = skillContent
-    ? `${SYSTEM_PROMPT}\n\n## SKILL-SPECIFIC GUIDANCE\n${skillContent}`
-    : SYSTEM_PROMPT;
+    ? `${SYSTEM_PROMPT}\n\n## SKILL-SPECIFIC GUIDANCE\n${skillContent}${durationNote}`
+    : `${SYSTEM_PROMPT}${durationNote}`;
 
   // FOLLOW-UP MODE: Use non-streaming generateObject for faster edits
   if (isFollowUp && currentCode) {
@@ -469,6 +530,7 @@ ${currentCode}
 ${conversationContext}
 ${manualEditNotice}
 ${errorCorrectionNotice}
+${durationNote}
 
 ## USER REQUEST:
 ${prompt}
@@ -490,11 +552,18 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
 
       // Build messages array - include images if provided
       const editMessageContent: Array<
-        { type: "text"; text: string } | { type: "image"; image: string }
+        { type: "text"; text: string } | { type: "image"; image: Buffer }
       > = [{ type: "text" as const, text: editPromptText }];
+
       if (frameImages && frameImages.length > 0) {
         for (const img of frameImages) {
-          editMessageContent.push({ type: "image" as const, image: img });
+          if (img.startsWith("data:")) {
+            const base64Data = img.split(",")[1];
+            editMessageContent.push({
+              type: "image" as const,
+              image: Buffer.from(base64Data, "base64"),
+            });
+          }
         }
       }
       const editMessages: Array<{
@@ -510,7 +579,7 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
       ];
 
       const editResult = await generateObject({
-        model: openai(modelName),
+        model: bedrock(modelName),
         system: FOLLOW_UP_SYSTEM_PROMPT,
         messages: editMessages,
         schema: FollowUpResponseSchema,
@@ -574,9 +643,16 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
       });
     } catch (error) {
       console.error("Error in follow-up edit:", error);
+      // For debugging
+      if (error instanceof Error) {
+        console.error("Error name:", error.name);
+        console.error("Error message:", error.message);
+        console.error("Error stack:", error.stack);
+      }
       return new Response(
         JSON.stringify({
           error: "Something went wrong while processing the edit request.",
+          details: error instanceof Error ? error.message : String(error),
         }),
         { status: 500, headers: { "Content-Type": "application/json" } },
       );
@@ -588,15 +664,22 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
     // Build messages for initial generation (supports image references)
     const hasImages = frameImages && frameImages.length > 0;
     const initialPromptText = hasImages
-      ? `${prompt}\n\n(See the attached ${frameImages.length === 1 ? "image" : "images"} for visual reference)`
-      : prompt;
+      ? `${finalPrompt}\n\n(See the attached ${frameImages.length === 1 ? "image" : "images"} for visual reference)`
+      : finalPrompt;
 
     const initialMessageContent: Array<
-      { type: "text"; text: string } | { type: "image"; image: string }
+      { type: "text"; text: string } | { type: "image"; image: Buffer }
     > = [{ type: "text" as const, text: initialPromptText }];
+
     if (hasImages) {
       for (const img of frameImages) {
-        initialMessageContent.push({ type: "image" as const, image: img });
+        if (img.startsWith("data:")) {
+          const base64Data = img.split(",")[1];
+          initialMessageContent.push({
+            type: "image" as const,
+            image: Buffer.from(base64Data, "base64"),
+          });
+        }
       }
     }
 
@@ -613,16 +696,9 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
     ];
 
     const result = streamText({
-      model: openai(modelName),
+      model: bedrock(modelName),
       system: enhancedSystemPrompt,
       messages: initialMessages,
-      ...(reasoningEffort && {
-        providerOptions: {
-          openai: {
-            reasoningEffort: reasoningEffort,
-          },
-        },
-      }),
     });
 
     console.log(
@@ -678,7 +754,7 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
     console.error("Error generating code:", error);
     return new Response(
       JSON.stringify({
-        error: "Something went wrong while trying to reach OpenAI APIs.",
+        error: "Something went wrong while trying to reach Bedrock APIs.",
       }),
       { status: 500, headers: { "Content-Type": "application/json" } },
     );

@@ -14,6 +14,7 @@ const Home: NextPage = () => {
   const handleNavigate = (
     prompt: string,
     model: ModelId,
+    durationSeconds: number,
     attachedImages?: string[],
   ) => {
     setIsNavigating(true);
@@ -26,7 +27,7 @@ const Home: NextPage = () => {
     } else {
       sessionStorage.removeItem("initialAttachedImages");
     }
-    const params = new URLSearchParams({ prompt, model });
+    const params = new URLSearchParams({ prompt, model, duration: durationSeconds.toString() });
     router.push(`/generate?${params.toString()}`);
   };
 

@@ -183,7 +183,7 @@ export const ChatSidebar = forwardRef<ChatSidebarRef, ChatSidebarProps>(
           </div>
         ) : (
           /* Chat area with subtle backdrop */
-          <div className="flex-1 flex flex-col min-h-0 ml-12 mr-8 mb-8 rounded-xl bg-muted/20 border border-border/30 shadow-sm">
+          <div className="flex-1 flex flex-col min-h-0 ml-12 mr-8 mb-8 -mt-6 rounded-xl bg-muted/20 border border-border/30 shadow-sm transition-all duration-300">
             {/* Header */}
             <div className="flex items-start justify-between px-4 pt-4 pb-2">
               <h2 className="text-sm font-medium text-muted-foreground">

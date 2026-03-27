@@ -39,6 +39,7 @@ interface LandingPageInputProps {
   onNavigate: (
     prompt: string,
     model: ModelId,
+    durationSeconds: number,
     attachedImages?: string[],
   ) => void;
   isNavigating?: boolean;
@@ -51,7 +52,8 @@ export function LandingPageInput({
   showCodeExamplesLink = false,
 }: LandingPageInputProps) {
   const [prompt, setPrompt] = useState("");
-  const [model, setModel] = useState<ModelId>("gpt-5.2:low");
+  const [model, setModel] = useState<ModelId>("claude-sonnet-4-6-20251101-v1:0:low");
+  const [durationSeconds, setDurationSeconds] = useState(15);
   const {
     attachedImages,
     isDragging,
@@ -81,6 +83,7 @@ export function LandingPageInput({
     onNavigate(
       prompt,
       model,
+      durationSeconds,
       attachedImages.length > 0 ? attachedImages : undefined,
     );
   };
@@ -95,7 +98,7 @@ export function LandingPageInput({
 
   return (
     <div className="flex flex-col items-center justify-center flex-1 px-4">
-      <h1 className="text-5xl font-bold text-white mb-10 text-center">
+      <h1 className="text-5xl font-bold text-foreground mb-10 text-center tracking-tight">
         What do you want to create?
       </h1>
 
@@ -156,6 +159,55 @@ export function LandingPageInput({
             style={{ fieldSizing: "content" }}
             disabled={isNavigating}
           />
+
+          {/* Duration Dragger */}
+          <div className="mt-4 mb-2 px-2">
+            <div className="flex justify-between text-[11px] text-muted-foreground-dim mb-3 uppercase tracking-widest font-semibold">
+              <span>Animation Duration</span>
+              <span className="text-primary">{durationSeconds} Seconds</span>
+            </div>
+            <div className="relative h-6 flex items-center group">
+              <div className="absolute w-full h-1 bg-border rounded-full" />
+              <div 
+                className="absolute h-1 bg-primary rounded-full transition-all duration-300"
+                style={{ width: `${((durationSeconds - 15) / (90 - 15)) * 100}%` }}
+              />
+              <div className="absolute w-full flex justify-between px-0.5">
+                {[15, 30, 45, 60, 75, 90].map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => setDurationSeconds(val)}
+                    className={`w-2 h-2 rounded-full z-10 transition-all ${val <= durationSeconds ? "bg-primary/60" : "bg-border-dim hover:bg-border"}`}
+                  />
+                ))}
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="5"
+                step="1"
+                value={[15, 30, 45, 60, 75, 90].indexOf(durationSeconds)}
+                onChange={(e) => {
+                  const options = [15, 30, 45, 60, 75, 90];
+                  setDurationSeconds(options[parseInt(e.target.value)]);
+                }}
+                className="absolute w-full h-full opacity-0 cursor-pointer z-20"
+                disabled={isNavigating}
+              />
+              <div 
+                className="absolute w-4 h-4 bg-primary border-2 border-background shadow-lg rounded-full z-10 pointer-events-none transition-all duration-300 transform -translate-x-1/2"
+                style={{ left: `${((durationSeconds - 15) / (90 - 15)) * 100}%` }}
+              />
+            </div>
+            <div className="flex justify-between mt-2 px-1">
+              {[15, 30, 45, 60, 75, 90].map((val) => (
+                <span key={val} className={`text-[10px] transition-colors ${val === durationSeconds ? "text-primary font-bold" : "text-muted-foreground-dim"}`}>
+                  {val}s
+                </span>
+              ))}
+            </div>
+          </div>
 
           {/* Hidden file input */}
           <input

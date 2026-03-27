@@ -9,6 +9,7 @@ import { ChatSidebar, type ChatSidebarRef } from "../../components/ChatSidebar";
 import { CodeEditor } from "../../components/CodeEditor";
 import { PageLayout } from "../../components/PageLayout";
 import { TabPanel } from "../../components/TabPanel";
+import { RenderControls } from "../../components/AnimationPlayer/RenderControls";
 import { examples } from "../../examples/code";
 import { useAnimationState } from "../../hooks/useAnimationState";
 import { useAutoCorrection } from "../../hooks/useAutoCorrection";
@@ -30,10 +31,10 @@ function GeneratePageContent() {
   // so syntax highlighting is disabled from the beginning
   const willAutoStart = Boolean(initialPrompt);
 
-  const [durationInFrames, setDurationInFrames] = useState(
-    examples[0]?.durationInFrames || 150,
-  );
+  const initialDuration = parseInt(searchParams.get("duration") || "15");
   const [fps, setFps] = useState(examples[0]?.fps || 30);
+  const [durationInSeconds, setDurationInSeconds] = useState(initialDuration);
+  const [durationInFrames, setDurationInFrames] = useState(initialDuration * fps);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [isStreaming, setIsStreaming] = useState(willAutoStart);
   const [streamPhase, setStreamPhase] = useState<StreamPhase>(
@@ -140,6 +141,11 @@ function GeneratePageContent() {
       compileCode(codeRef.current);
     }
   }, [isStreaming, compileCode, markAsAiGenerated]);
+
+  // Sync frames when seconds change
+  useEffect(() => {
+    setDurationInFrames(durationInSeconds * fps);
+  }, [durationInSeconds, fps]);
 
   const handleCodeChange = useCallback(
     (newCode: string) => {
@@ -251,7 +257,18 @@ function GeneratePageContent() {
   }, [initialPrompt, hasAutoStarted]);
 
   return (
-    <PageLayout showLogoAsLink>
+    <PageLayout 
+      showLogoAsLink 
+      rightContent={
+        <div className="mr-8 scale-90">
+          <RenderControls 
+            code={code} 
+            durationInFrames={durationInFrames} 
+            fps={fps} 
+          />
+        </div>
+      }
+    >
       <div className="flex-1 flex flex-col min-[1000px]:flex-row min-w-0 overflow-hidden">
         {/* Chat History Sidebar */}
         <ChatSidebar
@@ -283,10 +300,13 @@ function GeneratePageContent() {
           fps={fps}
           durationInFrames={durationInFrames}
           currentFrame={currentFrame}
+          // Duration dragger props
+          durationInSeconds={durationInSeconds}
+          onDurationInSecondsChange={setDurationInSeconds}
         />
 
         {/* Main content area */}
-        <div className="flex-1 flex flex-col min-w-0 pr-12 pb-8 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 pr-8 pb-2 overflow-hidden">
           <TabPanel
             codeContent={
               <CodeEditor

@@ -2,41 +2,41 @@
 @import "tw-animate-css";
 
 :root {
-  --unfocused-border-color: #333;
+  --unfocused-border-color: #E5E7EB;
 
-  --geist-border-radius: 5px;
+  --geist-border-radius: 8px;
   --geist-quarter-pad: 6px;
   --geist-half-pad: 12px;
   --geist-pad: 24px;
-  --geist-font: "Inter";
+  --geist-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 
-  --geist-error: #dc2626;
+  --geist-error: #ef4444;
 
-  --radius: 0.625rem;
+  --radius: 0.8rem;
 
-  /* Dark theme colors */
-  --background: #0a0a0a;
-  --background-elevated: #1a1a1a;
-  --background-editor: #1e1e1e;
-  --background-editor-header: #2d2d2d;
-  --background-error: #2a1a1a;
-  --foreground: #ffffff;
-  --primary: #0B84F3;
-  --primary-hover: #0a75d9;
+  /* Premium Light theme colors */
+  --background: #FFFFFF;
+  --background-elevated: #F9FAFB;
+  --background-editor: #F3F4F6;
+  --background-editor-header: #E5E7EB;
+  --background-error: #FEF2F2;
+  --foreground: #111827;
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
   --primary-foreground: #ffffff;
-  --secondary: #333;
-  --secondary-foreground: #ffffff;
-  --muted: #111;
-  --muted-foreground: #888;
-  --muted-foreground-dim: #666;
-  --accent: #2a2a2a;
-  --accent-foreground: #ffffff;
-  --destructive: #dc2626;
-  --destructive-foreground: #f87171;
-  --border: #333;
-  --border-dim: #222;
-  --input: #0f0f0f;
-  --ring: #333;
+  --secondary: #F3F4F6;
+  --secondary-foreground: #111827;
+  --muted: #F3F4F6;
+  --muted-foreground: #4B5563;
+  --muted-foreground-dim: #9CA3AF;
+  --accent: #E5E7EB;
+  --accent-foreground: #111827;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #E5E7EB;
+  --border-dim: #F3F4F6;
+  --input: #FFFFFF;
+  --ring: #D1D5DB;
 }
 
 @theme {

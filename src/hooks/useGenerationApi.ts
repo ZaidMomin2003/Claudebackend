@@ -53,6 +53,7 @@ interface GenerationContext {
   hasManualEdits: boolean;
   errorCorrection?: ErrorCorrectionContext;
   frameImages?: string[];
+  durationSeconds?: number;
 }
 
 interface UseGenerationApiReturn {
@@ -110,6 +111,7 @@ export function useGenerationApi(): UseGenerationApiReturn {
         onMessageSent?.(prompt, frameImages);
       }
 
+      console.log("Attempting 4.6 Invoke via:", model);
       try {
         const response = await fetch("/api/generate", {
           method: "POST",
@@ -124,6 +126,7 @@ export function useGenerationApi(): UseGenerationApiReturn {
             hasManualEdits,
             errorCorrection,
             frameImages,
+            durationSeconds: context.durationSeconds,
           }),
         });
 

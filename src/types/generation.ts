@@ -1,11 +1,8 @@
 export const MODELS = [
-  { id: "gpt-5.2:none", name: "GPT-5.2 (No Reasoning)" },
-  { id: "gpt-5.2:low", name: "GPT-5.2 (Low Reasoning)" },
-  { id: "gpt-5.2:medium", name: "GPT-5.2 (Medium Reasoning)" },
-  { id: "gpt-5.2:high", name: "GPT-5.2 (High Reasoning)" },
-  { id: "gpt-5.2-pro:medium", name: "GPT-5.2 Pro (Medium)" },
-  { id: "gpt-5.2-pro:high", name: "GPT-5.2 Pro (High)" },
-  { id: "gpt-5.2-pro:xhigh", name: "GPT-5.2 Pro (XHigh)" },
+  { id: "claude-sonnet-4-6-20251101-v1:0:none", name: "Claude Sonnet 4.6" },
+  { id: "claude-sonnet-4-6-20251101-v1:0:low", name: "Claude 4.6 (Low Reasoning)" },
+  { id: "claude-sonnet-4-6-20251101-v1:0:medium", name: "Claude 4.6 (Med Reasoning)" },
+  { id: "claude-sonnet-4-6-20251101-v1:0:high", name: "Claude 4.6 (High Reasoning)" },
 ] as const;
 
 export type ModelId = (typeof MODELS)[number]["id"];
