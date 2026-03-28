@@ -15,12 +15,14 @@ import { MODELS, type ModelId } from "@/types/generation";
 import {
   ArrowUp,
   BarChart3,
+  ChevronRight,
   Disc,
   Hash,
   MessageCircle,
   Paperclip,
   SquareArrowOutUpRight,
   Type,
+  Wand2,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -292,16 +294,33 @@ export function LandingPageInput({
         </div>
 
         {showCodeExamplesLink && (
-          <div className="flex justify-center mt-4">
+          <div className="flex justify-center mt-4 text-center">
             <Link
               href="/code-examples"
-              className="text-muted-foreground-dim hover:text-muted-foreground text-xs transition-colors flex items-center gap-1"
+              className="text-muted-foreground-dim hover:text-muted-foreground text-xs transition-colors flex items-center justify-center gap-1 mx-auto"
             >
               View Code examples
               <SquareArrowOutUpRight className="w-3 h-3" />
             </Link>
           </div>
         )}
+
+        <div className="flex justify-center mt-8">
+          <Link
+            href="/plan"
+            className="group relative flex items-center gap-3 px-8 py-4 bg-background-elevated border border-primary/20 hover:border-primary/50 rounded-2xl transition-all hover:shadow-[0_0_20px_rgba(var(--primary-rgb),0.15)] overflow-hidden"
+          >
+            <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
+            <div className="flex items-center justify-center w-10 h-10 rounded-full bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all duration-500">
+              <Wand2 className="w-5 h-5" />
+            </div>
+            <div className="flex flex-col items-start leading-tight text-left">
+              <span className="text-sm font-bold text-foreground">Plan with AI Director</span>
+              <span className="text-[10px] text-muted-foreground-dim uppercase tracking-widest font-semibold">Pro SaaS Explainer Mode</span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-muted-foreground-dim group-hover:text-primary group-hover:translate-x-1 transition-all" />
+          </Link>
+        </div>
       </form>
     </div>
   );

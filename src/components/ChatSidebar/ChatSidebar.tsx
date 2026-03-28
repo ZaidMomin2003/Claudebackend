@@ -32,6 +32,7 @@ export interface ChatSidebarRef {
   triggerGeneration: (options?: {
     silent?: boolean;
     attachedImages?: string[];
+    storyboard?: any[];
   }) => void;
 }
 
@@ -77,6 +78,7 @@ interface ChatSidebarProps {
   fps?: number;
   durationInFrames?: number;
   currentFrame?: number;
+  storyboard?: any[];
 }
 
 export const ChatSidebar = forwardRef<ChatSidebarRef, ChatSidebarProps>(
@@ -107,6 +109,7 @@ export const ChatSidebar = forwardRef<ChatSidebarRef, ChatSidebarProps>(
       fps = 30,
       durationInFrames = 150,
       currentFrame = 0,
+      storyboard: initialStoryboard,
     },
     ref,
   ) {
@@ -123,6 +126,7 @@ export const ChatSidebar = forwardRef<ChatSidebarRef, ChatSidebarProps>(
     const handleGeneration = async (options?: {
       silent?: boolean;
       attachedImages?: string[];
+      storyboard?: any[];
     }) => {
       const currentPrompt = promptRef.current;
       if (!currentPrompt.trim()) return;
@@ -140,6 +144,8 @@ export const ChatSidebar = forwardRef<ChatSidebarRef, ChatSidebarProps>(
           hasManualEdits,
           errorCorrection,
           frameImages: options?.attachedImages,
+          durationSeconds: durationInFrames / fps,
+          storyboard: options?.storyboard || initialStoryboard,
         },
         {
           onCodeGenerated,

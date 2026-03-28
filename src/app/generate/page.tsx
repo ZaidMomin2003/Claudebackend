@@ -233,11 +233,44 @@ function GeneratePageContent() {
     setRuntimeError(errorMessage);
   }, []);
 
-  // Auto-trigger generation if prompt came from URL
+  // Auto-trigger generation if prompt came from URL or Plan Mode
   useEffect(() => {
-    if (initialPrompt && !hasAutoStarted && chatSidebarRef.current) {
+    if (!chatSidebarRef.current || hasAutoStarted) return;
+
+    const isPlanMode = searchParams.get("mode") === "plan";
+    
+    if (isPlanMode) {
+      const planJson = sessionStorage.getItem("saas-production-plan");
+      if (planJson) {
+        try {
+          const plan = JSON.parse(planJson);
+          setHasAutoStarted(true);
+          setDurationInSeconds(plan.durationInSeconds);
+          setPrompt(plan.initialPrompt);
+          
+          // Combine logo and screenshots for the initial generation
+          const allImages: string[] = [];
+          if (plan.logo) allImages.push(plan.logo);
+          if (plan.screenshots) allImages.push(...plan.screenshots);
+
+          setTimeout(() => {
+            chatSidebarRef.current?.triggerGeneration({
+              attachedImages: allImages,
+              storyboard: plan.storyboard,
+            });
+            // Clear once consumed to prevent re-triggering on refresh
+            sessionStorage.removeItem("saas-production-plan");
+          }, 100);
+          return;
+        } catch (e) {
+          console.error("Failed to parse plan:", e);
+        }
+      }
+    }
+
+    if (initialPrompt) {
       setHasAutoStarted(true);
-      // Check for initial attached images from sessionStorage
+      // Check for initial attached images from sessionStorage (Standard chat mode)
       const storedImagesJson = sessionStorage.getItem("initialAttachedImages");
       let storedImages: string[] | undefined;
       if (storedImagesJson) {
@@ -254,7 +287,7 @@ function GeneratePageContent() {
         });
       }, 100);
     }
-  }, [initialPrompt, hasAutoStarted]);
+  }, [initialPrompt, hasAutoStarted, searchParams]);
 
   return (
     <PageLayout 
@@ -289,6 +322,7 @@ function GeneratePageContent() {
           conversationHistory={getFullContext()}
           previouslyUsedSkills={getPreviouslyUsedSkills()}
           isFollowUp={!isFirstGeneration}
+          durationInFrames={durationInFrames}
           onMessageSent={handleMessageSent}
           onGenerationComplete={handleGenerationComplete}
           onErrorMessage={addErrorMessage}
@@ -298,11 +332,7 @@ function GeneratePageContent() {
           // Frame capture props
           Component={Component}
           fps={fps}
-          durationInFrames={durationInFrames}
           currentFrame={currentFrame}
-          // Duration dragger props
-          durationInSeconds={durationInSeconds}
-          onDurationInSecondsChange={setDurationInSeconds}
         />
 
         {/* Main content area */}

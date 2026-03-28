@@ -54,6 +54,7 @@ interface GenerationContext {
   errorCorrection?: ErrorCorrectionContext;
   frameImages?: string[];
   durationSeconds?: number;
+  storyboard?: any[];
 }
 
 interface UseGenerationApiReturn {
@@ -88,6 +89,7 @@ export function useGenerationApi(): UseGenerationApiReturn {
         hasManualEdits,
         errorCorrection,
         frameImages,
+        storyboard,
       } = context;
 
       const {
@@ -127,6 +129,7 @@ export function useGenerationApi(): UseGenerationApiReturn {
             errorCorrection,
             frameImages,
             durationSeconds: context.durationSeconds,
+            storyboard,
           }),
         });
 

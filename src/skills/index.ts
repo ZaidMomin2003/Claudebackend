@@ -9,6 +9,12 @@ import socialMediaSkill from "./social-media.md";
 import springPhysicsSkill from "./spring-physics.md";
 import transitionsSkill from "./transitions.md";
 import typographySkill from "./typography.md";
+import saasMockupsSkill from "./saas-mockups.md";
+import cursorsSkill from "./cursors.md";
+import storyboardingSkill from "./storyboarding.md";
+import timingSkill from "./timing.md";
+import fontsSkill from "./fonts.md";
+import audioSkill from "./audio.md";
 
 // Guidance skills (markdown files with patterns/rules)
 const GUIDANCE_SKILLS = [
@@ -20,6 +26,12 @@ const GUIDANCE_SKILLS = [
   "transitions",
   "sequencing",
   "spring-physics",
+  "saas-mockups",
+  "cursors",
+  "storyboarding",
+  "timing",
+  "fonts",
+  "audio",
 ] as const;
 
 // Example skills (complete working code references)
@@ -49,6 +61,12 @@ const guidanceSkillContent: Record<(typeof GUIDANCE_SKILLS)[number], string> = {
   transitions: transitionsSkill,
   sequencing: sequencingSkill,
   "spring-physics": springPhysicsSkill,
+  "saas-mockups": saasMockupsSkill,
+  cursors: cursorsSkill,
+  storyboarding: storyboardingSkill,
+  timing: timingSkill,
+  fonts: fontsSkill,
+  audio: audioSkill,
 };
 
 // Map example skill names to example IDs
@@ -106,6 +124,12 @@ Guidance categories (patterns and rules):
 - transitions: scene changes, fades between clips, slide transitions, wipes, multiple scenes
 - sequencing: multiple elements appearing at different times, staggered animations, choreographed entrances
 - spring-physics: bouncy animations, organic motion, elastic effects, overshoot animations
+- saas-mockups: browser windows, computer screens, app dashboards, website previews, MacOS-style windows, glassmorphism UI
+- cursors: mouse movement, cursor clicking, interactive app demos, simulated user interactions, mouse hover
+- storyboarding: second-by-second timeline, scene-based planning, frame-accurate control, narrative mapping, technical animation blueprint
+- timing: professional motion curves, easing, spring interpolation, staggered animations, non-janky motion
+- fonts: brand typography, Google Fonts, theme-consistent text, font family selection
+- audio: sound effects (SFX), background music, voiceover synchronization, audio volume fades
 
 Code examples (complete working references):
 - example-histogram: animated bar chart with spring animations and @remotion/shapes

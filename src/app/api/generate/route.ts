@@ -36,22 +36,23 @@ INVALID prompts include:
 
 Return true if the prompt is valid for motion graphics generation, false otherwise.`;
 
-const PROMPT_ENHANCEMENT_PROMPT = `You are a world-class Motion Graphics Director. Your job is to take a simple user request and expand it into a high-fidelity, professional animation brief for a React/Remotion developer.
+const PROMPT_ENHANCEMENT_PROMPT = `You are a world-class Motion Graphics Director specializing in SaaS Explainer Videos. Your job is to take a simple user request and expand it into a high-fidelity, professional animation brief for a React/Remotion developer.
 
 ## YOUR TASK:
 1. Identify the CORE intent of the user.
 2. Enrich it with PROFESSIONAL motion graphics vocabulary:
-   - Visual Styles: (e.g., Glassmorphism, Neumorphism, Neobrutalism, Minimalist, Metallic, Glowing, Cyberpunk)
+   - SaaS Focus: (e.g., Premium device mockups, browser windows, cursor interactions, UI highlighting)
+   - Visual Styles: (e.g., Glassmorphism, Neumorphism, Minimalist, Metallic, Glowing, Cyberpunk)
    - Animation Techniques: (e.g., Spring physics, Parallax, Staggered entries, Easing, Camera zooms, Particle effects)
-   - Layout & Composition: (e.g., Rule of thirds, Dynamic framing, Large typography, Subtle textures)
+   - Layout & Composition: (e.g., Rule of thirds, Dynamic framing, Large kinetic typography, Subtle textures)
 3. Ensure the result is a concise, but highly descriptive paragraph (2-4 sentences).
 
 ## EXAMPLES:
 - User: "Bar chart"
 - Director: "Create a modern, data-driven bar chart with a semi-transparent glassmorphism background. The bars should grow in from the bottom using spring-loaded physics with a slight overshoot. Include floating labels and a subtle background grid for a technical, high-end feel."
 
-- User: "Rotating text"
-- Director: "Design a cinematic kinetic typography piece where text rotates gracefully in 3D space. Apply a soft lens blur transition between words and use a bold, sans-serif font with high contrast colors. The movement should feel heavy and intentional, with organic easing."
+- User: "Show my dashboard"
+- Director: "Design a cinematic SaaS reveal using a premium MacOS-style browser mockup. Use a smooth, spring-animated cursor to highlight key metrics in the dashboard, accompanied by subtle parallax movements and a clean, high-contrast typography intro."
 
 ## OUTPUT:
 - Output ONLY the enhanced prompt. No introductions or meta-talk.
@@ -175,19 +176,22 @@ const FollowUpResponseSchema = z.object({
       "A brief 1-sentence summary of what changes were made, e.g. 'Changed background color to blue and increased font size'",
     ),
   edits: z
-    .array(
-      z.object({
-        description: z
-          .string()
-          .describe(
-            "Brief description of this edit, e.g. 'Update background color', 'Increase animation duration'",
-          ),
-        old_string: z
-          .string()
-          .describe("The exact string to find (must match exactly)"),
-        new_string: z.string().describe("The replacement string"),
-      }),
-    )
+    .union([
+      z.array(
+        z.object({
+          description: z
+            .string()
+            .describe(
+              "Brief description of this edit, e.g. 'Update background color', 'Increase animation duration'",
+            ),
+          old_string: z
+            .string()
+            .describe("The exact string to find (must match exactly)"),
+          new_string: z.string().describe("The replacement string"),
+        }),
+      ),
+      z.string(),
+    ])
     .optional()
     .describe(
       "Required when type is 'edit': array of search-replace operations",
@@ -304,6 +308,14 @@ interface GenerateRequest {
   frameImages?: string[];
   /** Requested duration in seconds */
   durationSeconds?: number;
+  /** Explicit storyboard JSON for second-by-second control */
+  storyboard?: Array<{
+    label: string;
+    start: number;
+    end: number;
+    logic: string;
+    asset?: string;
+  }>;
 }
 
 interface GenerateResponse {
@@ -329,6 +341,7 @@ export async function POST(req: Request) {
     previouslyUsedSkills = [],
     frameImages,
     durationSeconds,
+    storyboard,
   }: GenerateRequest = await req.json();
 
   const awsKey = process.env.AWS_ACCESS_KEY_ID;
@@ -431,6 +444,12 @@ export async function POST(req: Request) {
   const newSkills = detectedSkills.filter(
     (skill) => !previouslyUsedSkills.includes(skill),
   );
+
+  // Automatically add 'storyboarding' skill if a storyboard is provided
+  if (storyboard && !detectedSkills.includes("storyboarding")) {
+    detectedSkills.push("storyboarding");
+  }
+
   if (
     previouslyUsedSkills.length > 0 &&
     newSkills.length < detectedSkills.length
@@ -523,12 +542,17 @@ Focus ONLY on fixing the error. Do not make other changes.`;
         }
       }
 
+      const storyboardNotice = storyboard
+        ? `\n\n## STRICT STORYBOARD BLUEPRINT\nYou MUST strictly follow this scene-by-scene plan for the edit:\n\`\`\`json\n${JSON.stringify(storyboard, null, 2)}\n\`\`\``
+        : "";
+
       const editPromptText = `## CURRENT CODE:
 \`\`\`tsx
 ${currentCode}
 \`\`\`
 ${conversationContext}
 ${manualEditNotice}
+${storyboardNotice}
 ${errorCorrectionNotice}
 ${durationNote}
 
@@ -557,19 +581,22 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
 
       if (frameImages && frameImages.length > 0) {
         for (const img of frameImages) {
-          if (img.startsWith("data:")) {
-            const base64Data = img.split(",")[1];
+          const match = img.match(/^data:(image\/(png|jpeg|webp|gif));base64,(.+)$/);
+          if (match) {
+            const mimeType = match[1];
+            const base64Data = match[3];
             editMessageContent.push({
               type: "image" as const,
               image: Buffer.from(base64Data, "base64"),
-            });
+              mimeType: mimeType,
+            } as any);
           }
         }
       }
       const editMessages: Array<{
         role: "user";
         content: Array<
-          { type: "text"; text: string } | { type: "image"; image: string }
+          { type: "text"; text: string } | { type: "image"; image: string | Buffer | Uint8Array; mimeType?: string }
         >;
       }> = [
         {
@@ -580,19 +607,31 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
 
       const editResult = await generateObject({
         model: bedrock(modelName),
-        system: FOLLOW_UP_SYSTEM_PROMPT,
+        system:
+          FOLLOW_UP_SYSTEM_PROMPT +
+          "\nIMPORTANT: The 'edits' field must be a valid JSON array of objects. Do not wrap the array in a string. Only use a string if you absolutely must, in which case it must be valid JSON.",
         messages: editMessages,
         schema: FollowUpResponseSchema,
       });
+
+      // ADD THIS REPAIR LOGIC IMMEDIATELY AFTER:
+      let finalEdits = editResult.object.edits;
+      if (typeof finalEdits === "string") {
+        try {
+          finalEdits = JSON.parse(finalEdits);
+        } catch (e) {
+          console.error("Failed to parse stringified edits array:", e);
+        }
+      }
 
       const response = editResult.object;
       let finalCode: string;
       let editType: "tool_edit" | "full_replacement";
       let appliedEdits: EditOperation[] | undefined;
 
-      if (response.type === "edit" && response.edits) {
+      if (response.type === "edit" && finalEdits && Array.isArray(finalEdits)) {
         // Apply the edits to the current code
-        const result = applyEdits(currentCode, response.edits);
+        const result = applyEdits(currentCode, finalEdits);
         if (!result.success) {
           // If edits fail, return error with the failed edit details
           return new Response(
@@ -608,7 +647,7 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
         editType = "tool_edit";
         // Use enriched edits with line numbers
         appliedEdits = result.enrichedEdits;
-        console.log(`Applied ${response.edits.length} edit(s) successfully`);
+        console.log(`Applied ${finalEdits.length} edit(s) successfully`);
       } else if (response.type === "full" && response.code) {
         // Full replacement
         finalCode = response.code;
@@ -663,9 +702,17 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
   try {
     // Build messages for initial generation (supports image references)
     const hasImages = frameImages && frameImages.length > 0;
+    const storyboardNotice = storyboard
+      ? `\n\n## STRICT STORYBOARD BLUEPRINT\nYou MUST strictly follow this scene-by-second plan:\n\`\`\`json\n${JSON.stringify(storyboard, null, 2)}\n\`\`\``
+      : "";
+
+    const assetMappingNote = frameImages && frameImages.length > 0
+      ? `\n\n## ASSET MAPPING\nMap these symbols specifically to your code:\n- LOGO: User-provided brand logo\n${frameImages.map((_, i) => `- IMAGE_${i + 1}: Screenshot ${i + 1}`).join("\n")}`
+      : "";
+
     const initialPromptText = hasImages
-      ? `${finalPrompt}\n\n(See the attached ${frameImages.length === 1 ? "image" : "images"} for visual reference)`
-      : finalPrompt;
+      ? `${finalPrompt}${storyboardNotice}${assetMappingNote}\n\n(See the attached ${frameImages.length === 1 ? "image" : "images"} for visual reference)`
+      : `${finalPrompt}${storyboardNotice}${assetMappingNote}`;
 
     const initialMessageContent: Array<
       { type: "text"; text: string } | { type: "image"; image: Buffer }
@@ -673,12 +720,15 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
 
     if (hasImages) {
       for (const img of frameImages) {
-        if (img.startsWith("data:")) {
-          const base64Data = img.split(",")[1];
+        const match = img.match(/^data:(image\/(png|jpeg|webp|gif));base64,(.+)$/);
+        if (match) {
+          const mimeType = match[1];
+          const base64Data = match[3];
           initialMessageContent.push({
             type: "image" as const,
             image: Buffer.from(base64Data, "base64"),
-          });
+            mimeType: mimeType,
+          } as any);
         }
       }
     }
@@ -686,7 +736,7 @@ Analyze the request and decide: use targeted edits (type: "edit") for small chan
     const initialMessages: Array<{
       role: "user";
       content: Array<
-        { type: "text"; text: string } | { type: "image"; image: string }
+        { type: "text"; text: string } | { type: "image"; image: string | Buffer | Uint8Array; mimeType?: string }
       >;
     }> = [
       {
